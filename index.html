@@ -1,1 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Human vs AI — Coding Battle</title>
+  <style>
+    :root{
+      --bg:#0b0f13;--panel:#0f1720;--muted:#9aa4b2;--accent:#7c5cff;--win:#22c55e;--lose:#ef4444;--glass: rgba(255,255,255,0.03);
+      --mono: 'SFMono-Regular', ui-monospace, 'Roboto Mono', 'Courier New', monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial;color:#e6eef6;background:linear-gradient(180deg,#06070a 0%, #0b0f13 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .app{width:100%;max-width:1100px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:12px;box-shadow:0 10px 30px rgba(2,6,23,0.6);overflow:hidden;display:grid;grid-template-columns:1fr 420px;gap:18px;padding:18px}
+    header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:8px 6px}
+    h1{margin:0;font-size:18px}
+    .left{display:flex;flex-direction:column;gap:10px}
+    .challenge{background:var(--panel);padding:12px;border-radius:10px;color:#dbe9ff}
+    .challenge h2{margin:0;font-size:15px}
+    .challenge p{margin:8px 0 0;color:var(--muted);font-size:13px}
+    .editor{background:var(--panel);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:8px}
+    textarea{width:100%;min-height:300px;background:linear-gradient(180deg,#0b1220, #071022);border:1px solid rgba(255,255,255,0.03);color:#e6eef6;padding:12px;font-family:var(--mono);font-size:13px;border-radius:8px;resize:vertical}
+    .controls{display:flex;gap:8px;align-items:center}
+    button{background:var(--glass);border:1px solid rgba(255,255,255,0.04);color:#e6eef6;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    button.primary{background:linear-gradient(90deg,var(--accent),#5b86ff);border:none}
+    .right{display:flex;flex-direction:column;gap:10px}
+    .panel{background:var(--panel);padding:12px;border-radius:10px;color:#dbe9ff}
+    .scoreboard{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .score{display:flex;flex-direction:column;text-align:center;padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);min-width:120px}
+    .score strong{font-size:20px}
+    .results{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+    .result-row{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;background:rgba(0,0,0,0.2)}
+    .winner{border:2px solid var(--win)}
+    .loser{opacity:0.7}
+    .small{font-size:13px;color:var(--muted)}
+    .log{background:#071020;padding:10px;border-radius:8px;height:160px;overflow:auto;font-family:var(--mono);font-size:13px;color:#9fb4d6}
+    .footer-actions{display:flex;gap:8px;margin-top:8px}
+    @media (max-width:980px){.app{grid-template-columns:1fr;}.right{order:2}}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <header>
+      <h1>Human vs AI — Coding Battle</h1>
+      <div class="small">Dark theme • Single-file demo</div>
+    </header>
+
+    <div class="left">
+      <div class="challenge panel" id="challengeCard">
+        <h2 id="challengeTitle">Challenge</h2>
+        <p id="challengeDesc">Description</p>
+        <div class="small" style="margin-top:8px">Function name: <code id="fnName" style="font-family:var(--mono)"></code></div>
+      </div>
+
+      <div class="editor">
+        <label class="small">Your code</label>
+        <textarea id="editor" spellcheck="false">// Example: function reverseString(s){ return s.split('').reverse().join(''); }</textarea>
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="controls">
+            <button id="runBtn" class="primary">Run (Human)</button>
+            <button id="aiRunBtn">Run AI</button>
+            <button id="bothBtn">Run Both</button>
+          </div>
+          <div class="small">Round <span id="roundIdx">1</span> / <span id="roundTotal">1</span></div>
+        </div>
+      </div>
+
+    </div>
+
+    <aside class="right">
+      <div class="panel score-panel">
+        <div class="scoreboard">
+          <div class="score" id="humanScoreBox">
+            <div class="small">Human</div>
+            <strong id="humanScore">0</strong>
+          </div>
+          <div class="score" id="aiScoreBox">
+            <div class="small">AI</div>
+            <strong id="aiScore">0</strong>
+          </div>
+        </div>
+
+        <div class="results" id="resultsBox">
+          <div class="result-row" id="humanResultRow">
+            <div>Human</div>
+            <div id="humanResult" class="small">—</div>
+          </div>
+          <div class="result-row" id="aiResultRow">
+            <div>AI</div>
+            <div id="aiResult" class="small">—</div>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+          <button id="nextBtn">Next Challenge</button>
+          <button id="resetBtn">Reset Score</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="small">Console / Test Log</div>
+        <div class="log" id="log">Ready.</div>
+      </div>
+
+    </aside>
+  </div>
+
+  <script>
+    // Challenges array — add more challenges here to expand the game.
+    const challenges = [
+      {
+        id: 'reverse-string',
+        title: 'Reverse a string',
+        description: 'Write a function that reverses a string.',
+        functionName: 'reverseString',
+        tests: [
+          { input: ['hello'], expected: 'olleh' },
+          { input: [''], expected: '' },
+          { input: ['abcde'], expected: 'edcba' }
+        ],
+        // simulated AI solution (string of JS code)
+        aiSolution: `function reverseString(s){ if(typeof s !== 'string') return null; return s.split('').reverse().join(''); }`
+      },
+      {
+        id: 'sum-arr',
+        title: 'Sum array',
+        description: 'Write a function that returns the sum of numbers in an array.',
+        functionName: 'sumArray',
+        tests: [
+          { input: [[1,2,3]], expected: 6 },
+          { input: [[-1,1]], expected: 0 },
+          { input: [[5]], expected: 5 }
+        ],
+        aiSolution: `function sumArray(arr){ if(!Array.isArray(arr)) return 0; return arr.reduce((a,b)=>a+b,0); }`
+      },
+      {
+        id: 'is-prime',
+        title: 'Is prime',
+        description: 'Return true if number is prime, else false.',
+        functionName: 'isPrime',
+        tests: [
+          { input: [2], expected: true },
+          { input: [15], expected: false },
+          { input: [17], expected: true }
+        ],
+        aiSolution: `function isPrime(n){ if(n<=1) return false; for(let i=2;i*i<=n;i++){ if(n%i===0) return false;} return true; }`
+      }
+    ];
+
+    // State
+    let current = 0;
+    let scores = { human:0, ai:0 };
+
+    // Elements
+    const editor = document.getElementById('editor');
+    const runBtn = document.getElementById('runBtn');
+    const aiRunBtn = document.getElementById('aiRunBtn');
+    const bothBtn = document.getElementById('bothBtn');
+    const challengeTitle = document.getElementById('challengeTitle');
+    const challengeDesc = document.getElementById('challengeDesc');
+    const fnNameEl = document.getElementById('fnName');
+    const humanScoreEl = document.getElementById('humanScore');
+    const aiScoreEl = document.getElementById('aiScore');
+    const humanResult = document.getElementById('humanResult');
+    const aiResult = document.getElementById('aiResult');
+    const humanRow = document.getElementById('humanResultRow');
+    const aiRow = document.getElementById('aiResultRow');
+    const logEl = document.getElementById('log');
+    const roundIdx = document.getElementById('roundIdx');
+    const roundTotal = document.getElementById('roundTotal');
+    const nextBtn = document.getElementById('nextBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function log(...items){
+      const s = items.map(i=>typeof i==='object'?JSON.stringify(i):String(i)).join(' ');
+      logEl.textContent = s + '\n' + logEl.textContent;
+    }
+
+    function loadChallenge(idx){
+      current = idx;
+      const c = challenges[idx];
+      challengeTitle.textContent = c.title;
+      challengeDesc.textContent = c.description;
+      fnNameEl.textContent = c.functionName;
+      roundIdx.textContent = idx+1;
+      roundTotal.textContent = challenges.length;
+
+      // set editor starter code if empty
+      if(!editor.value || editor.value.trim().startsWith('//')){
+        editor.value = `// Example implementation:\nfunction ${c.functionName}(${c.tests[0].input.map((_,i)=>'arg'+i).join(',')}){\n  // your code here\n}\n`;
+      }
+
+      // reset results UI
+      humanResult.textContent = '—'; aiResult.textContent = '—';
+      humanRow.classList.remove('winner','loser'); aiRow.classList.remove('winner','loser');
+    }
+
+    function deepEqual(a,b){
+      return JSON.stringify(a) === JSON.stringify(b);
+    }
+
+    // safe-ish evaluator: append code and return the named function
+    function extractFunctionFromCode(code, fnName){
+      try{
+        const wrapper = new Function(code + `\nreturn ${fnName};`);
+        const fn = wrapper();
+        if(typeof fn !== 'function') throw new Error('No function exported with name ' + fnName);
+        return fn;
+      }catch(e){
+        throw e;
+      }
+    }
+
+    function runTests(fn, tests){
+      const results = [];
+      const t0 = performance.now();
+      for(const t of tests){
+        let out;
+        try{
+          out = fn.apply(null, t.input);
+        }catch(e){
+          out = {__error: e.message};
+        }
+        results.push({input:t.input, expected:t.expected, output: out, pass: deepEqual(out,t.expected)});
+      }
+      const t1 = performance.now();
+      return {results, time: t1-t0};
+    }
+
+    function evaluateHuman(){
+      const c = challenges[current];
+      const code = editor.value;
+      try{
+        const fn = extractFunctionFromCode(code, c.functionName);
+        log('Running human code...');
+        const report = runTests(fn, c.tests);
+        const passed = report.results.every(r=>r.pass);
+        humanResult.textContent = passed ? `Pass — ${report.time.toFixed(2)}ms` : `Fail — ${report.time.toFixed(2)}ms`;
+        humanRow.classList.toggle('winner',passed);
+        humanRow.classList.toggle('loser',!passed);
+        log(`Human: ${passed?'PASS':'FAIL'} in ${report.time.toFixed(2)}ms`);
+        log(report.results);
+        return {passed, time: report.time, report};
+      }catch(e){
+        humanResult.textContent = 'Error';
+        humanRow.classList.add('loser');
+        log('Human code error:', e.message);
+        return {passed:false, time: Infinity, error: e};
+      }
+    }
+
+    // Simulated AI: takes aiSolution from challenge, or simple fallback
+    function evaluateAI(simulatedDelay=600){
+      const c = challenges[current];
+      const aiCode = c.aiSolution || `function ${c.functionName}(){ throw new Error('no ai'); }`;
+      log('AI is thinking...');
+      // simulate thinking delay using Promise
+      return new Promise((resolve)=>{
+        setTimeout(()=>{
+          try{
+            const fn = extractFunctionFromCode(aiCode, c.functionName);
+            const report = runTests(fn, c.tests);
+            const passed = report.results.every(r=>r.pass);
+            aiResult.textContent = passed ? `Pass — ${report.time.toFixed(2)}ms` : `Fail — ${report.time.toFixed(2)}ms`;
+            aiRow.classList.toggle('winner',passed);
+            aiRow.classList.toggle('loser',!passed);
+            log(`AI: ${passed?'PASS':'FAIL'} in ${report.time.toFixed(2)}ms`);
+            log(report.results);
+            resolve({passed, time: report.time, report});
+          }catch(e){
+            aiResult.textContent = 'Error';
+            aiRow.classList.add('loser');
+            log('AI code error:', e.message);
+            resolve({passed:false, time: Infinity, error:e});
+          }
+        }, simulatedDelay);
+      });
+    }
+
+    function decideWinner(h, a){
+      // winner by pass then by time (lower is better)
+      if(h.passed && !a.passed) return 'human';
+      if(a.passed && !h.passed) return 'ai';
+      if(h.passed && a.passed){
+        if(h.time < a.time) return 'human';
+        if(a.time < h.time) return 'ai';
+        return 'tie';
+      }
+      return 'none';
+    }
+
+    // Handlers
+    runBtn.addEventListener('click', ()=>{
+      const h = evaluateHuman();
+      // no immediate AI run here
+      updateScoresIfReady(h, null);
+    });
+
+    aiRunBtn.addEventListener('click', async ()=>{
+      const a = await evaluateAI();
+      updateScoresIfReady(null, a);
+    });
+
+    bothBtn.addEventListener('click', async ()=>{
+      const h = evaluateHuman();
+      const a = await evaluateAI();
+      updateScoresIfReady(h, a);
+    });
+
+    function updateScoresIfReady(h,a){
+      // if either null, try to infer from UI text if available
+      const humanText = humanResult.textContent;
+      const aiText = aiResult.textContent;
+
+      // parse times if present
+      function parseResultText(txt){
+        if(!txt || txt==='—' || txt==='Error') return null;
+        const pass = txt.startsWith('Pass');
+        const fail = txt.startsWith('Fail');
+        const m = txt.match(/([0-9]+\.[0-9]+)ms/);
+        const time = m ? parseFloat(m[1]) : Infinity;
+        return {passed:pass, time};
+      }
+
+      const parsedH = h || parseResultText(humanText);
+      const parsedA = a || parseResultText(aiText);
+
+      if(!parsedH || !parsedA) return; // need both
+
+      const winner = decideWinner(parsedH, parsedA);
+      if(winner === 'human'){
+        scores.human +=1; humanScoreEl.textContent = scores.human; humanRow.classList.add('winner'); aiRow.classList.add('loser');
+      }else if(winner === 'ai'){
+        scores.ai +=1; aiScoreEl.textContent = scores.ai; aiRow.classList.add('winner'); humanRow.classList.add('loser');
+      }else if(winner === 'tie'){
+        log('Round was a tie.');
+      }else{
+        log('No winner this round.');
+      }
+    }
+
+    nextBtn.addEventListener('click', ()=>{
+      const next = (current+1) % challenges.length;
+      loadChallenge(next);
+    });
+    resetBtn.addEventListener('click', ()=>{
+      scores = {human:0,ai:0}; humanScoreEl.textContent = '0'; aiScoreEl.textContent = '0'; log('Scores reset');
+    });
+
+    // init
+    loadChallenge(0);
+
+    // Helpful: allow dropping a challenge JSON snippet into the editor to create new challenge quickly
+
+    // Notes for future: to integrate a real AI (GPT) replace evaluateAI with an API call that returns JS code and measure its performance similarly.
+  </script>
+</body>
+</html>
 
